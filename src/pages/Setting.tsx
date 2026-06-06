@@ -1,70 +1,120 @@
-import React, { useEffect, useState } from 'react';
-import { getSettings, updateSetting } from '../db/database';
+import { useEffect, useState } from 'react';
+import { getScanFolders, addScanFolder, removeScanFolder, clearDatabase } from '../db/database';
 import { buttonVariants } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 
-// Adjust path to your database file
-
 const Setting = () => {
-  const [directory, setDirectory] = useState('');
-  const [isDefault, setIsDefault] = useState(false);
+  const [folders, setFolders] = useState<ScanFolder[]>([]);
+  const [newFolderPath, setNewFolderPath] = useState('');
   const [loading, setLoading] = useState(true);
 
-  // 1. Load saved settings from SQLite on component mount
-  useEffect(() => {
-    async function loadStoredSettings() {
-      try {
-        const settings = await getSettings();
-        if (settings.search_directory) setDirectory(settings.search_directory);
-        if (settings.set_default) setIsDefault(settings.set_default === 'true');
-      } catch (err) {
-        console.error("Failed to load settings:", err);
-      } finally {
-        setLoading(false);
-      }
+  const loadFolders = async () => {
+    setLoading(true);
+    try {
+      const dbFolders = await getScanFolders();
+      setFolders(dbFolders);
+    } catch (err) {
+      console.error("Failed to load folders:", err);
+    } finally {
+      setLoading(false);
     }
-    loadStoredSettings();
+  };
+
+  useEffect(() => {
+    loadFolders();
   }, []);
 
-  // 2. Handle changes and save to SQLite dynamically
-  const handleDirectoryChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setDirectory(val);
-    await updateSetting('search_directory', val);
+  const handleAddFolder = async () => {
+    if (!newFolderPath.trim()) return;
+    await addScanFolder(newFolderPath.trim(), 1);
+    setNewFolderPath('');
+    await loadFolders();
   };
 
-  const handleCheckboxChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const checked = e.target.checked;
-    setIsDefault(checked);
-    await updateSetting('set_default', checked.toString()); // SQLite text storage
+  const handleToggleFolder = async (folder: ScanFolder) => {
+    await addScanFolder(folder.path, folder.allowed === 1 ? 0 : 1);
+    await loadFolders();
   };
 
-  if (loading) return <div className="p-4">Loading settings...</div>;
+  const handleRemoveFolder = async (id: number) => {
+    await removeScanFolder(id);
+    await loadFolders();
+  };
+
+  const handleClearDB = async () => {
+    if (window.confirm("Are you sure you want to clear the entire database? This will remove all files, tags, and settings. This cannot be undone.")) {
+      await clearDatabase();
+      alert("Database cleared successfully. You may need to restart the app.");
+      await loadFolders();
+    }
+  };
+
+  if (loading) return <div className="p-4 text-white">Loading settings...</div>;
 
   return (
-    <div className="p-6 space-y-4">
-
-      <Link to="/" className={buttonVariants({ variant: "secondary" })}>Back</Link>
-
-      <div className="flex items-center gap-4">
-        <label className="font-semibold">Directory to search:</label>
-        <input
-          type="text"
-          value={directory}
-          onChange={handleDirectoryChange}
-          placeholder='e.g., D:\projects\pdf\samples'
-          className="bg-gray-800 text-white p-2 rounded border border-gray-700 min-w-[300px]"
-        />
+    <div className="p-8 space-y-8 bg-[#0a0a0c] min-h-screen text-white">
+      <div>
+        <Link to="/" className={buttonVariants({ variant: "secondary" })}>← Back</Link>
       </div>
 
-      <div className="flex items-center gap-4">
-        <label className="font-semibold">Set as default:</label>
-        <input
-          type="checkbox"
-          checked={isDefault}
-          onChange={handleCheckboxChange}
-          className="w-4 h-4 accent-blue-500 cursor-pointer"
-        />
+      <div className="max-w-2xl space-y-6">
+        <div>
+          <h2 className="text-xl font-bold mb-4">Scan Folders</h2>
+          <p className="text-sm text-neutral-400 mb-4">Only files in allowed folders will be scanned. Blocked folders will be skipped.</p>
+          
+          <div className="space-y-3 mb-4">
+            {folders.length === 0 && (
+              <div className="text-sm text-neutral-500 italic">No folders configured.</div>
+            )}
+            {folders.map(f => (
+              <div key={f.id} className="flex items-center gap-3 p-3 bg-[#1a1a1f] rounded-lg border border-white/10">
+                <div className="flex-1 truncate font-mono text-xs">{f.path}</div>
+                <button
+                  onClick={() => handleToggleFolder(f)}
+                  className={`px-3 py-1 rounded text-xs font-medium ${f.allowed === 1 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}
+                >
+                  {f.allowed === 1 ? 'Allowed' : 'Blocked'}
+                </button>
+                <button
+                  onClick={() => handleRemoveFolder(f.id)}
+                  className="p-1 text-neutral-500 hover:text-red-400"
+                  title="Remove"
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8m0-8l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newFolderPath}
+              onChange={(e) => setNewFolderPath(e.target.value)}
+              placeholder="e.g. D:\projects\pdf\samples"
+              className="flex-1 bg-[#1a1a1f] text-white p-2 text-sm rounded border border-white/10 focus:outline-none focus:border-indigo-500"
+              onKeyDown={(e) => e.key === 'Enter' && handleAddFolder()}
+            />
+            <button onClick={handleAddFolder} className={buttonVariants({ variant: "default" })}>
+              Add Folder
+            </button>
+          </div>
+        </div>
+
+        <hr className="border-white/10" />
+
+        <div>
+          <h2 className="text-xl font-bold mb-4 text-red-500">Danger Zone</h2>
+          <div className="p-4 border border-red-500/30 bg-red-500/5 rounded-lg flex justify-between items-center">
+            <div>
+              <div className="font-medium text-red-400">Clear Database</div>
+              <div className="text-xs text-neutral-500">Deletes all indexed PDFs, tags, and settings.</div>
+            </div>
+            <button onClick={handleClearDB} className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white font-medium text-sm rounded transition-colors">
+              Clear DB
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "tauri-app",
+  "productName": "PDF Shelf",
   "version": "0.1.0",
-  "identifier": "com.ansh-pratap-yadav.tauri-app",
+  "identifier": "com.ansh-pratap-yadav.pdf-shelf",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -44,4 +44,4 @@
       }
     ]
   }
-}
+} 

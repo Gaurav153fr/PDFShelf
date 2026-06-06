@@ -26,3 +26,4 @@ tauri-plugin-fs = "2.5.1"
 tauri-plugin-deep-link = "2"
 tauri-plugin-sql = { version = "2.0.0", features = ["sqlite"] }
 walkdir = "2"
+rayon = "1"

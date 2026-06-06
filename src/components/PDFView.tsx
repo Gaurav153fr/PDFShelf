@@ -76,7 +76,7 @@ const PDFView = ({ path }: { path: string }) => {
   }, [path]);
 
   return (
-    <ScrollArea className=" w-full   h-[600px] overflow-hidden">
+    <ScrollArea className=" w-full   h-150 overflow-hidden">
       <div ref={containerRef} className="flex flex-col items-center" />
     </ScrollArea>
   );

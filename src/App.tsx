@@ -1,8 +1,11 @@
 import "./App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Home from "./pages/Home";
+
 import Setting from "./pages/Setting";
 import { TooltipProvider } from "./components/ui/tooltip";
+import Home from "./pages/Home";
+import Test from "./pages/Test";
+
 // Import any other pages you create down the line, for example:
 // import Library from "./pages/Library"; 
 
@@ -12,10 +15,11 @@ export default function App() {
        <TooltipProvider>
       <BrowserRouter>
         <Routes>
-              <Route path="/" element={<Home />} />
+              <Route path="/" element={<Home isSplit={false} />} />
           
         
           <Route path="/settings" element={<Setting/>} /> 
+     <Route path="/test" element={<Test/>} /> 
    
         </Routes>
       </BrowserRouter>

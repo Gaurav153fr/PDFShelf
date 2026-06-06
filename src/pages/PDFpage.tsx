@@ -6,7 +6,7 @@ import { Moon, Sun } from 'lucide-react';
 import type { RenderTask } from 'pdfjs-dist';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
-const PDFpage = ({ path }: { path: string }) => {
+const PDFpage = ({ path, leftControls, rightControls, onHeaderMouseDown, dragHandleClassName }: { path: string, leftControls?: React.ReactNode, rightControls?: React.ReactNode, onHeaderMouseDown?: (e: React.MouseEvent) => void, dragHandleClassName?: string }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const renderTaskRef = useRef<RenderTask | null>(null);
   const renderIdRef = useRef(0);
@@ -85,11 +85,17 @@ const PDFpage = ({ path }: { path: string }) => {
   }, [path]);
 
   return (
-    <div className='flex flex-col ' style={{ height: 'calc(100vh - 40px)' }}>
+    <div className='flex flex-col h-full  ' >
 
       {/* Toolbar */}
-      <div className='flex items-center justify-between px-3 py-1 bg-[#111] border-b border-gray-800 shrink-0'>
-        <span className='text-xs text-gray-400 truncate max-w-md'>{path}</span>
+      <div 
+        className={`flex items-center justify-between px-3 py-1 bg-[#111] border-b border-gray-800 shrink-0 ${onHeaderMouseDown ? 'cursor-grab active:cursor-grabbing' : ''} ${dragHandleClassName || ''}`}
+        onMouseDown={onHeaderMouseDown}
+      >
+        <div className='flex items-center gap-2'>
+          {leftControls}
+          <span className='text-xs text-gray-400 truncate max-w-md'>{path.split(/[\\/]/).pop()}</span>
+        </div>
         <div className='flex items-center gap-2'>
           {!loading && <span className='text-xs text-gray-500'>{numPages} pages</span>}
           <Toggle
@@ -102,6 +108,7 @@ const PDFpage = ({ path }: { path: string }) => {
             {darkMode ? <Sun size={12} /> : <Moon size={12} />}
             {darkMode ? 'Light' : 'Dark'}
           </Toggle>
+          {rightControls}
         </div>
       </div>
 
