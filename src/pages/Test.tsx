@@ -4,6 +4,8 @@ import { MAX_TILES } from "@/components/Space";
 import type { SnapZone } from "@/components/Space";
 import Tab from "@/components/Tab";
 import { triggerAsyncScan } from "@/db/database";
+import { Plus, Trash2 } from "lucide-react";
+import type { Tile, FloatingWindow } from "@/components/Space";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PdfCover from "@/components/PDFCover";
 import { toJpeg } from "html-to-image";
@@ -12,6 +14,8 @@ interface SpaceData {
   id: string;
   name: string;
   openedFiles: FileEntry[];
+  tiles?: Tile[];
+  floats?: FloatingWindow[];
 }
 
 const INITIAL_SPACES: SpaceData[] = [
@@ -208,34 +212,43 @@ const MacMissionControl = ({
 
 // ── Snap layout bar ────────────────────────────────────────────
 const SnapLayoutBar = ({
-  visible, hoveredZone, onPickZone, options,
+  visible, hoveredZone, onPickZone, options, mode = "float"
 }: {
   visible: boolean;
   hoveredZone: SnapZone | null;
   onPickZone: (zone: SnapZone) => void;
   options: { zone: SnapZone; label: string; icon: React.ReactNode; disabled?: boolean }[];
-}) => (
-  <div
-    className="fixed top-0 left-1/2 -translate-x-1/2 z-400 flex flex-col items-center"
-    style={{
-      pointerEvents: visible ? "all" : "none",
-      opacity: visible ? 1 : 0,
-      transform: `translateX(-50%) translateY(${visible ? "0" : "-100%"})`,
-      transition: "opacity 0.18s ease, transform 0.22s cubic-bezier(0.4,0,0.2,1)",
-    }}
-  >
-    <div className="text-[10px] text-indigo-400/70 tracking-widest uppercase mb-1.5 mt-2 font-semibold">
-      Snap layout
-    </div>
+  mode?: "list" | "float";
+}) => {
+  const isListMode = mode === "list";
+  return (
     <div
-      className="flex items-center gap-2 px-4 py-3 rounded-2xl"
+      className={`fixed z-400 flex flex-col items-center ${isListMode ? "inset-0 justify-center" : "top-0 left-1/2"}`}
       style={{
-        background: "rgba(12,12,18,0.96)",
-        border: "1px solid rgba(99,102,241,0.25)",
-        backdropFilter: "blur(24px)",
-        boxShadow: "0 16px 48px rgba(0,0,0,0.7), 0 0 0 1px rgba(99,102,241,0.1)",
+        pointerEvents: visible ? "all" : "none",
+        opacity: visible ? 1 : 0,
+        background: isListMode ? "rgba(0,0,0,0.5)" : "transparent",
+        backdropFilter: isListMode ? "blur(12px)" : "none",
+        transform: isListMode ? "none" : `translateX(-50%) translateY(${visible ? "0" : "-100%"})`,
+        transition: "opacity 0.2s ease, transform 0.22s cubic-bezier(0.4,0,0.2,1)",
       }}
     >
+      <div 
+        className="flex flex-col items-center transition-transform duration-300" 
+        style={{ transform: isListMode ? "scale(1.5)" : "scale(1)" }}
+      >
+        <div className={`text-indigo-400/70 tracking-widest uppercase font-semibold ${isListMode ? "text-[12px] mb-3 drop-shadow-md" : "text-[10px] mb-1.5 mt-2"}`}>
+          {isListMode ? "Drop to Snap" : "Snap layout"}
+        </div>
+        <div
+          className="flex items-center gap-2 px-4 py-3 rounded-2xl"
+          style={{
+            background: "rgba(12,12,18,0.96)",
+            border: "1px solid rgba(99,102,241,0.25)",
+            backdropFilter: "blur(24px)",
+            boxShadow: "0 16px 48px rgba(0,0,0,0.7), 0 0 0 1px rgba(99,102,241,0.1)",
+          }}
+        >
       {options.map(opt => (
         <button
           key={opt.zone}
@@ -270,9 +283,13 @@ const SnapLayoutBar = ({
         </button>
       ))}
     </div>
-    <div className="w-3 h-1.5 mt-0" style={{ background: "rgba(99,102,241,0.25)", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
-  </div>
-);
+      </div>
+      {!isListMode && (
+        <div className="w-3 h-1.5 mt-0" style={{ background: "rgba(99,102,241,0.25)", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
+      )}
+    </div>
+  );
+};
 
 // ── Drag ghost ─────────────────────────────────────────────────
 const DragGhost = ({ file, x, y, visible }: { file: FileEntry | null; x: number; y: number; visible: boolean }) => {
@@ -306,8 +323,23 @@ const DragGhost = ({ file, x, y, visible }: { file: FileEntry | null; x: number;
 
 // ── Main Test page ─────────────────────────────────────────────
 const Test = () => {
-  const [spaces, setSpaces]                         = useState<SpaceData[]>(INITIAL_SPACES);
-  const [currentSpace, setCurrentSpace]             = useState("space-1");
+  const [spaces, setSpaces] = useState<SpaceData[]>(() => {
+    try {
+      const saved = localStorage.getItem("pdf-shelf-spaces");
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error("Failed to load spaces from localStorage", e);
+    }
+    return INITIAL_SPACES;
+  });
+  
+  const [currentSpace, setCurrentSpace] = useState(() => {
+    try {
+      const saved = localStorage.getItem("pdf-shelf-current-space");
+      if (saved) return saved;
+    } catch {}
+    return "space-1";
+  });
   const [showMissionControl, setShowMissionControl] = useState(false);
   const [isDragging, setIsDragging]                 = useState(false);
   const [dragFile, setDragFile]                     = useState<FileEntry | null>(null);
@@ -316,6 +348,10 @@ const Test = () => {
   const [isFloatDragging, setIsFloatDragging]       = useState(false);
   const [spacePreviews, setSpacePreviews]           = useState<Record<string, string>>({});
   const [spaceTileCounts, setSpaceTileCounts]       = useState<Record<string, number>>({});
+  const [transitionOverlay, setTransitionOverlay]   = useState<string | null>(null);
+  const [lowMemory]                                 = useState(() => {
+    return localStorage.getItem('pdf-shelf-low-memory') !== 'false';
+  });
 
   const hoveredZoneRef       = useRef<SnapZone | null>(null);
   const isDraggingRef        = useRef(false);
@@ -332,6 +368,18 @@ const Test = () => {
   const handleTileCountChange = useCallback((spaceId: string, count: number) => {
     setSpaceTileCounts(prev => ({ ...prev, [spaceId]: count }));
   }, []);
+
+  const handleSpaceUpdate = useCallback((id: string, tiles: Tile[], floats: FloatingWindow[]) => {
+    setSpaces(prev => prev.map(s => s.id === id ? { ...s, tiles, floats } : s));
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("pdf-shelf-spaces", JSON.stringify(spaces));
+  }, [spaces]);
+
+  useEffect(() => {
+    localStorage.setItem("pdf-shelf-current-space", currentSpace);
+  }, [currentSpace]);
 
   const spacesSummary: Record<string, { tileCount: number; floatCount: number }> = {};
   spaces.forEach(s => {
@@ -459,17 +507,31 @@ setTimeout(() => {
 
   const handleSpaceChange = useCallback((nextSpaceId: string) => {
     if (nextSpaceId === currentSpace) return;
-    const el = document.querySelector(`[data-space-viewport="${currentSpace}"]`);
-    if (el) {
-      setTimeout(async () => {
+    
+    if (lowMemory) {
+      // Take a screenshot of the current viewport for crossfade + mission control
+      const el = document.querySelector(`[data-space-viewport="${currentSpace}"]`);
+      if (el) {
         try {
-          const dataUrl = await toJpeg(el as HTMLElement, { quality: 0.3, pixelRatio: 0.4 });
-          setSpacePreviews(prev => ({ ...prev, [currentSpace]: dataUrl }));
+          // Use a lightweight canvas clone for the crossfade overlay
+          toJpeg(el as HTMLElement, { quality: 0.5, pixelRatio: 0.5 }).then(dataUrl => {
+            setSpacePreviews(prev => ({ ...prev, [currentSpace]: dataUrl }));
+          }).catch(() => {});
         } catch (_) {}
-      }, 0);
+        // Show a snapshot overlay immediately (use the existing preview if available)
+        const existing = spacePreviews[currentSpace];
+        if (existing) {
+          setTransitionOverlay(existing);
+        }
+      }
+      setCurrentSpace(nextSpaceId);
+      // Fade out the overlay after the new space has had time to render
+      setTimeout(() => setTransitionOverlay(null), 350);
+    } else {
+      // High performance/memory mode: switch instantly without loading transition overlay
+      setCurrentSpace(nextSpaceId);
     }
-    setCurrentSpace(nextSpaceId);
-  }, [currentSpace]);
+  }, [currentSpace, spacePreviews, lowMemory]);
 
   const currentTileCount = spaceTileCounts[currentSpace] ?? 0;
   // FIX 3: always pass options — even at max tiles we pass the disabled indicator
@@ -488,6 +550,7 @@ setTimeout(() => {
         hoveredZone={hoveredZone}
         onPickZone={handlePickZone}
         options={snapOptions}
+        mode={isDragging ? "list" : "float"}
       />
 
       {showMissionControl && (
@@ -518,18 +581,49 @@ setTimeout(() => {
             <span className="text-[9px] text-neutral-700 tracking-widest uppercase font-semibold">Spaces</span>
           </div>
           {spaces.map(space => (
-            <button
-              key={space.id}
-              className={`px-3 py-2 rounded-lg cursor-pointer transition-all text-white text-xs font-medium select-none text-left
-                ${space.id === currentSpace
-                  ? "bg-indigo-600/80 shadow-[0_2px_12px_rgba(99,102,241,0.3)]"
-                  : "bg-white/4 hover:bg-white/8 text-neutral-400 hover:text-neutral-200"
-                }`}
-              onClick={() => handleSpaceChange(space.id)}
-            >
-              {space.name}
-            </button>
+            <div key={space.id} className="group relative flex">
+              <button
+                className={`flex-1 px-3 py-2 rounded-lg cursor-pointer transition-all text-white text-xs font-medium select-none text-left pr-8
+                  ${space.id === currentSpace
+                    ? "bg-indigo-600/80 shadow-[0_2px_12px_rgba(99,102,241,0.3)]"
+                    : "bg-white/4 hover:bg-white/8 text-neutral-400 hover:text-neutral-200"
+                  }`}
+                onClick={() => handleSpaceChange(space.id)}
+              >
+                {space.name}
+              </button>
+              {spaces.length > 1 && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (window.confirm(`Are you sure you want to delete ${space.name}?`)) {
+                      setSpaces(prev => {
+                        const next = prev.filter(s => s.id !== space.id);
+                        if (currentSpace === space.id && next.length > 0) {
+                          setCurrentSpace(next[0].id);
+                        }
+                        return next;
+                      });
+                    }
+                  }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded flex items-center justify-center text-neutral-500 hover:bg-red-500/80 hover:text-white opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
+                  title="Delete space"
+                >
+                  <Trash2 size={12} />
+                </button>
+              )}
+            </div>
           ))}
+          <button
+            onClick={() => {
+              const newId = `space-${Date.now()}`;
+              setSpaces(prev => [...prev, { id: newId, name: `Space ${prev.length + 1}`, openedFiles: [] }]);
+              handleSpaceChange(newId);
+            }}
+            className="flex items-center justify-center gap-1.5 px-3 py-2 mt-1 rounded-lg border border-dashed border-white/10 hover:border-white/20 hover:bg-white/5 transition-all text-neutral-400 hover:text-neutral-200 cursor-pointer text-[10px] uppercase tracking-wider font-bold"
+          >
+            <Plus size={12} strokeWidth={2.5} /> New
+          </button>
           <div className="flex-1" />
           <button
             onClick={handleMissionControl}
@@ -545,24 +639,64 @@ setTimeout(() => {
           </button>
         </div>
 
-        {/* Space viewports */}
+        {/* Space viewports — only the active space is mounted to save memory */}
         <div className="flex-1 h-full relative">
-          {spaces.map(space => (
+          {/* Crossfade overlay — shows a screenshot of the old space while the new one loads */}
+          {transitionOverlay && (
             <div
-              key={space.id}
-              data-space-viewport={space.id}
-              className="absolute inset-0"
-              style={{ display: space.id === currentSpace ? "block" : "none" }}
-            >
-              <Space
-                spaceData={space}
-                registerDrop={registerSpaceDrop}
-                onFloatDragUpdate={handleFloatDragUpdate}
-                isFloatSnapping={isFloatDragging}
-                onTileCountChange={handleTileCountChange}
-              />
-            </div>
-          ))}
+              className="absolute inset-0 z-50 bg-cover bg-center bg-no-repeat pointer-events-none"
+              style={{
+                backgroundImage: `url(${transitionOverlay})`,
+                animation: "fadeOut 350ms ease-out forwards",
+              }}
+            />
+          )}
+          {spaces.map(space => {
+            const isCurrent = space.id === currentSpace;
+            if (lowMemory) {
+              return isCurrent ? (
+                <div
+                  key={space.id}
+                  data-space-viewport={space.id}
+                  className="absolute inset-0"
+                >
+                  <Space
+                    spaceData={space}
+                    registerDrop={registerSpaceDrop}
+                    onFloatDragUpdate={handleFloatDragUpdate}
+                    isFloatSnapping={isFloatDragging}
+                    onTileCountChange={handleTileCountChange}
+                    onSpaceUpdate={handleSpaceUpdate}
+                  />
+                </div>
+              ) : null;
+            } else {
+              // High memory / performance mode: keep all spaces mounted but hidden
+              return (
+                <div
+                  key={space.id}
+                  data-space-viewport={space.id}
+                  className="absolute inset-0"
+                  style={{ display: isCurrent ? 'block' : 'none' }}
+                >
+                  <Space
+                    spaceData={space}
+                    registerDrop={registerSpaceDrop}
+                    onFloatDragUpdate={handleFloatDragUpdate}
+                    isFloatSnapping={isFloatDragging}
+                    onTileCountChange={handleTileCountChange}
+                    onSpaceUpdate={handleSpaceUpdate}
+                  />
+                </div>
+              );
+            }
+          })}
+          <style>{`
+            @keyframes fadeOut {
+              from { opacity: 1; }
+              to { opacity: 0; }
+            }
+          `}</style>
         </div>
       </div>
     </div>

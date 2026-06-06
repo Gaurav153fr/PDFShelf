@@ -50,6 +50,7 @@ import { readFile, writeFile, mkdir } from "@tauri-apps/plugin-fs";
   const arrayBuffer = await blob.arrayBuffer();
   await writeFile(thumbnailPath, new Uint8Array(arrayBuffer));
 
+  pdf.destroy(); // ← cleanup memory here
   return thumbnailPath;
 }
 

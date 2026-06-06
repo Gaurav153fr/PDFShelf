@@ -8,26 +8,29 @@ export const MAX_FLOATS = 2;
 export type SnapZone = "full" | "left" | "middle" | "right";
 
 interface SpaceProps {
-  spaceData: { id: string; name: string; openedFiles: FileEntry[] };
+  spaceData: { id: string; name: string; openedFiles: FileEntry[]; tiles?: Tile[]; floats?: FloatingWindow[] };
   registerDrop: (spaceId: string, handler: (file: FileEntry, zone?: SnapZone) => void) => () => void;
   onFloatDragUpdate?: (dragging: boolean, x?: number, y?: number, onSnap?: (zone: SnapZone) => void) => void;
   isFloatSnapping?: boolean;
   onTileCountChange?: (spaceId: string, count: number) => void;
+  onSpaceUpdate?: (id: string, tiles: Tile[], floats: FloatingWindow[]) => void;
 }
 
-interface Tile {
+export interface Tile {
   id: string;
   file: FileEntry;
-  slot: number; // 0=left, 1=middle, 2=right
+  slot: number;
   maximized: boolean;
+  scrollTop?: number;
 }
 
-interface FloatingWindow {
+export interface FloatingWindow {
   id: string;
   file: FileEntry;
   x: number; y: number; w: number; h: number;
   minimized: boolean;
   zIndex: number;
+  scrollTop?: number;
 }
 
 const getTileStyle = (count: number): React.CSSProperties => {
@@ -38,9 +41,9 @@ const getTileStyle = (count: number): React.CSSProperties => {
 
 let zCounter = 100;
 
-const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, onTileCountChange }: SpaceProps) => {
-  const [tiles,  setTiles]  = useState<Tile[]>([]);
-  const [floats, setFloats] = useState<FloatingWindow[]>([]);
+const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, onTileCountChange, onSpaceUpdate }: SpaceProps) => {
+  const [tiles,  setTiles]  = useState<Tile[]>(spaceData.tiles || []);
+  const [floats, setFloats] = useState<FloatingWindow[]>(spaceData.floats || []);
   // FIX 1: track dragging float id in ref only — no state — so Rnd doesn't re-render mid-drag
   const draggingFloatId = useRef<string | null>(null);
 
@@ -48,13 +51,16 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
     onTileCountChange?.(spaceData.id, tiles.length);
   }, [tiles.length, spaceData.id, onTileCountChange]);
 
+  useEffect(() => {
+    onSpaceUpdate?.(spaceData.id, tiles, floats);
+  }, [tiles, floats, spaceData.id]);
+
   // ── Drop handler ──────────────────────────────────────────
   useEffect(() => {
     const unregister = registerDrop(spaceData.id, (file: FileEntry, zone?: SnapZone) => {
       if (!zone) {
         setFloats(prev => {
           if (prev.length >= MAX_FLOATS) return prev;
-          if (prev.some(f => f.file.id === file.id)) return prev;
           return [...prev, {
             id: `float-${file.id}-${Date.now()}`,
             file,
@@ -69,26 +75,25 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
       }
 
       setTiles(prev => {
-        if (prev.some(t => t.file.id === file.id)) return prev;
         if (prev.length >= MAX_TILES) return prev;
 
         const count  = prev.length;
         const sorted = [...prev].sort((a, b) => a.slot - b.slot);
 
         if (count === 0) {
-          return [{ id: `tile-${file.id}`, file, slot: 0, maximized: false }];
+          return [{ id: `tile-${file.id}-${Date.now()}`, file, slot: 0, maximized: false }];
         }
 
         if (count === 1) {
           if (zone === "left") {
             return [
-              { id: `tile-${file.id}`, file, slot: 0, maximized: false },
+              { id: `tile-${file.id}-${Date.now()}`, file, slot: 0, maximized: false },
               { ...sorted[0], slot: 1 },
             ];
           } else {
             return [
               { ...sorted[0], slot: 0 },
-              { id: `tile-${file.id}`, file, slot: 1, maximized: false },
+              { id: `tile-${file.id}-${Date.now()}`, file, slot: 1, maximized: false },
             ];
           }
         }
@@ -96,21 +101,21 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
         if (count === 2) {
           if (zone === "left") {
             return [
-              { id: `tile-${file.id}`, file, slot: 0, maximized: false },
+              { id: `tile-${file.id}-${Date.now()}`, file, slot: 0, maximized: false },
               { ...sorted[0], slot: 1 },
               { ...sorted[1], slot: 2 },
             ];
           } else if (zone === "middle") {
             return [
               { ...sorted[0], slot: 0 },
-              { id: `tile-${file.id}`, file, slot: 1, maximized: false },
+              { id: `tile-${file.id}-${Date.now()}`, file, slot: 1, maximized: false },
               { ...sorted[1], slot: 2 },
             ];
           } else {
             return [
               { ...sorted[0], slot: 0 },
               { ...sorted[1], slot: 1 },
-              { id: `tile-${file.id}`, file, slot: 2, maximized: false },
+              { id: `tile-${file.id}-${Date.now()}`, file, slot: 2, maximized: false },
             ];
           }
         }
@@ -180,8 +185,7 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
       if (!fw) return prev;
       setTiles(tiles => {
         if (tiles.length >= MAX_TILES) return tiles;
-        if (tiles.some(t => t.file.id === fw.file.id)) return tiles;
-        return [...tiles, { id: `tile-${fw.file.id}`, file: fw.file, slot: tiles.length, maximized: false }];
+        return [...tiles, { id: `tile-${fw.file.id}-${Date.now()}`, file: fw.file, slot: tiles.length, maximized: false }];
       });
       return prev.filter(f => f.id !== id);
     });
@@ -207,6 +211,7 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
               onClose={() => removeTile(tile.id)}
               onTileToFloat={tileToFloat}
               onMaximize={() => setMaximized(tile.id, true)}
+              onScrollChange={(scrollTop) => setTiles(prev => prev.map(t => t.id === tile.id ? { ...t, scrollTop } : t))}
               onSwapLeft={() => {
                 const idx = sortedTiles.findIndex(t => t.id === tile.id);
                 if (idx > 0) swapTiles(tile.id, sortedTiles[idx - 1].id);
@@ -227,6 +232,8 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
         <div className="absolute inset-0 z-100" style={{ background: "#0e0e12" }}>
           <PDFpage
             path={maximizedTile.file.path}
+            initialScroll={maximizedTile.scrollTop ?? 0}
+            onScrollChange={(scrollTop) => setTiles(prev => prev.map(t => t.id === maximizedTile.id ? { ...t, scrollTop } : t))}
             onHeaderMouseDown={() => {}}
             rightControls={
               <button
@@ -268,27 +275,22 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
         <FloatWindow
           key={fw.id}
           fw={fw}
-          // FIX 1: isSnapping now driven purely by prop, no per-float state comparison
           isSnapping={!!isFloatSnapping && draggingFloatId.current === fw.id}
           onFocus={() => focusFloat(fw.id)}
           onMinimize={() => minimizeFloat(fw.id)}
           onClose={() => closeFloat(fw.id)}
           onSnapToTile={(zone) => snapFloatToTile(fw.id, zone)}
-          onDragStop={()=> setTimeout(()=>{onFloatDragUpdate?.(false)},0)}
-
-        onDragStart={() => {
-  draggingFloatId.current = fw.id;
-  setTimeout(() => {
-    onFloatDragUpdate?.(true, undefined, undefined, (zone) => snapFloatToTile(fw.id, zone));
-  }, 0);
-}}
-          // FIX 2: onDragStop no longer calls onFloatDragUpdate(false) — that's now
-          // handled by the snap bar's onMouseUp in Test.tsx AFTER the click registers
- onMove={() => {
-  draggingFloatId.current = null;
-  onFloatDragUpdate?.(false);
-}}
+          onDragStop={() => setTimeout(() => { onFloatDragUpdate?.(false); }, 0)}
+          onDragStart={() => {
+            draggingFloatId.current = fw.id;
+            setTimeout(() => {
+              onFloatDragUpdate?.(true, undefined, undefined, (zone) => snapFloatToTile(fw.id, zone));
+            }, 0);
+          }}
+          onMove={() => {}}
           onResize={(w, h, x, y) => setFloats(prev => prev.map(f => f.id === fw.id ? { ...f, w, h, x, y } : f))}
+          onPositionChange={(newX, newY) => setFloats(prev => prev.map(f => f.id === fw.id ? { ...f, x: newX, y: newY } : f))}
+          onScrollChange={(scrollTop) => setFloats(prev => prev.map(f => f.id === fw.id ? { ...f, scrollTop } : f))}
         />
       ))}
 
@@ -354,7 +356,7 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
 
 // ─── TileWindow ───────────────────────────────────────────────
 const TileWindow = ({
-  tile, totalTiles, onClose, onTileToFloat, onMaximize, onSwapLeft, onSwapRight, isFirst, isLast,
+  tile, totalTiles, onClose, onTileToFloat, onMaximize, onSwapLeft, onSwapRight, isFirst, isLast, onScrollChange,
 }: {
   tile: Tile;
   totalTiles: number;
@@ -365,6 +367,7 @@ const TileWindow = ({
   onSwapRight: () => void;
   isFirst: boolean;
   isLast: boolean;
+  onScrollChange?: (scrollTop: number) => void;
 }) => {
   const ghostRef   = useRef<HTMLDivElement>(null);
   const isDragging = useRef(false);
@@ -424,6 +427,8 @@ const TileWindow = ({
       >
         <PDFpage
           path={tile.file.path}
+          initialScroll={tile.scrollTop ?? 0}
+          onScrollChange={onScrollChange}
           onHeaderMouseDown={handleHeaderMouseDown}
           rightControls={
             <div className="flex items-center gap-1">
@@ -455,58 +460,138 @@ const TileWindow = ({
 };
 
 // ─── FloatWindow ──────────────────────────────────────────────
-const FloatWindow = ({ fw, isSnapping, onFocus, onMinimize, onClose, onSnapToTile, onDragStart, onResize,onDragStop }: {
+const FloatWindow = ({ fw, isSnapping, onFocus, onMinimize, onClose, onSnapToTile, onDragStart, onMove, onResize, onDragStop, onPositionChange, onScrollChange }: {
   fw: FloatingWindow; isSnapping: boolean;
   onFocus: () => void; onMinimize: () => void; onClose: () => void; onSnapToTile: (zone?: SnapZone) => void;
   onDragStart: () => void; onMove: (x: number, y: number) => void; onResize: (w: number, h: number, x: number, y: number) => void;
-  onDragStop:()=>void;
-}) => (
-  <Rnd
-    // FIX 1: use position+size (controlled) so we don't fight Rnd's internal state
-   default={{ x: fw.x, y: fw.y, width: fw.w, height: fw.h }}
-    minWidth={300} minHeight={220}
-    dragHandleClassName="float-drag-handle"
-    onMouseDown={() => setTimeout(onFocus, 0)}
-    onDragStart={onDragStart}
-    // FIX 2: onDragStop only updates position — does NOT call onFloatDragUpdate(false)
-    // Clearing the float-drag state is now done by the snap bar's onMouseUp in Test.tsx
-onDragStop={ ()=>onDragStop()}
-    onResizeStop={(_, __, ref, ___, pos) => onResize(parseInt(ref.style.width), parseInt(ref.style.height), pos.x, pos.y)}
-    enableUserSelectHack
-    style={{
-      zIndex: fw.zIndex,
-      border: "1px solid rgba(255,255,255,0.09)",
-      borderRadius: "12px",
-      overflow: "hidden",
-      boxShadow: "0 24px 64px rgba(0,0,0,0.7)",
-      background: "#0e0e12",
-      display: "flex",
-      flexDirection: "column",
-      transform: isSnapping ? "scale(0.85)" : "scale(1)",
-      transition: "transform 0.15s cubic-bezier(0.4,0,0.2,1)",
-      transformOrigin: "top center",
-    }}
-  >
-    <div className="flex-1 overflow-hidden min-h-0 flex flex-col">
-      <PDFpage
-        path={fw.file.path}
-        dragHandleClassName="float-drag-handle"
-        rightControls={
-          <div className="flex items-center gap-1">
-            <button onClick={onMinimize} className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" title="Minimize">
-              <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M1 4h6" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" strokeLinecap="round"/></svg>
-            </button>
-            <button onClick={() => onSnapToTile()} className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" title="Snap to tile">
-              <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><rect x="1" y="1" width="6" height="6" rx="1" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" fill="none"/></svg>
-            </button>
-            <button onClick={onClose} className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-red-500/70 transition-colors cursor-pointer" title="Close">
-              <svg width="6" height="6" viewBox="0 0 6 6" fill="none"><path d="M1 1l4 4M5 1L1 5" stroke="rgba(255,255,255,0.7)" strokeWidth="1.2" strokeLinecap="round"/></svg>
-            </button>
-          </div>
+  onDragStop: () => void; onPositionChange: (x: number, y: number) => void;
+  onScrollChange?: (scrollTop: number) => void;
+}) => {
+  const ghostRef = useRef<HTMLDivElement>(null);
+  const isDragging = useRef(false);
+
+  const handleHeaderMouseDown = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    const startX = e.clientX, startY = e.clientY;
+    const initialX = fw.x, initialY = fw.y;
+    
+    setTimeout(onFocus, 0);
+
+    const onMouseMove = (me: MouseEvent) => {
+      const dx = me.clientX - startX, dy = me.clientY - startY;
+      if (!isDragging.current && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+        isDragging.current = true;
+        const ghost = ghostRef.current;
+        if (ghost) {
+          ghost.style.display = "block";
+          ghost.style.left = `${me.clientX}px`;
+          ghost.style.top = `${me.clientY}px`;
         }
-      />
-    </div>
-  </Rnd>
-);
+        onDragStart();
+      }
+      
+      if (isDragging.current) {
+        const ghost = ghostRef.current;
+        if (ghost) {
+          ghost.style.left = `${me.clientX}px`;
+          ghost.style.top = `${me.clientY}px`;
+        }
+        onMove?.(me.clientX, me.clientY);
+      }
+    };
+
+    const onMouseUp = (me: MouseEvent) => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      
+      if (isDragging.current) {
+        isDragging.current = false;
+        const ghost = ghostRef.current;
+        if (ghost) {
+          ghost.style.display = "none";
+        }
+        
+        const dx = me.clientX - startX, dy = me.clientY - startY;
+        const newX = initialX + dx;
+        const newY = initialY + dy;
+        
+        onPositionChange(newX, newY);
+        onDragStop();
+      }
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+  };
+
+  return (
+    <>
+      {/* Ghost Card for Floating Window */}
+      <div
+        ref={ghostRef}
+        className="fixed pointer-events-none select-none"
+        style={{ display: "none", zIndex: 99999, transform: "translate(-50%, -15px)", willChange: "left, top" }}
+      >
+        <div
+          className="rounded-lg overflow-hidden shadow-2xl flex flex-col"
+          style={{ width: "300px", height: "200px", border: "1px solid rgba(99,102,241,0.5)", background: "rgba(14,14,20,0.95)", backdropFilter: "blur(8px)" }}
+        >
+          <div className="flex items-center px-3 py-2 bg-[#1a1a1a] border-b border-gray-800 text-xs font-bold text-gray-300 truncate">
+            {fw.file.name.split(/[\\/]/).pop()}
+          </div>
+          <div className="flex-1 flex items-center justify-center text-gray-500 text-xs bg-[#0e0e12]">
+            Moving window...
+          </div>
+        </div>
+      </div>
+
+      <Rnd
+        position={{ x: fw.x, y: fw.y }}
+        size={{ width: fw.w, height: fw.h }}
+        minWidth={300} minHeight={220}
+        disableDragging={true}
+        onMouseDown={() => setTimeout(onFocus, 0)}
+        onResizeStop={(_, __, ref, ___, pos) => onResize(parseInt(ref.style.width), parseInt(ref.style.height), pos.x, pos.y)}
+        enableUserSelectHack
+        style={{
+          zIndex: fw.zIndex,
+          border: "1px solid rgba(255,255,255,0.09)",
+          borderRadius: "12px",
+          overflow: "hidden",
+          boxShadow: "0 24px 64px rgba(0,0,0,0.7)",
+          background: "#0e0e12",
+          display: "flex",
+          flexDirection: "column",
+          transform: isSnapping ? "scale(0.85)" : "scale(1)",
+          transition: "transform 0.15s cubic-bezier(0.4,0,0.2,1)",
+          transformOrigin: "top center",
+        }}
+      >
+        <div className="flex-1 overflow-hidden min-h-0 flex flex-col">
+          <PDFpage
+            path={fw.file.path}
+            initialScroll={fw.scrollTop ?? 0}
+            onScrollChange={onScrollChange}
+            onHeaderMouseDown={handleHeaderMouseDown}
+            dragHandleClassName="float-drag-handle"
+            rightControls={
+              <div className="flex items-center gap-1">
+                <button onClick={onMinimize} className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" title="Minimize">
+                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M1 4h6" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" strokeLinecap="round"/></svg>
+                </button>
+                <button onClick={() => onSnapToTile()} className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" title="Snap to tile">
+                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><rect x="1" y="1" width="6" height="6" rx="1" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" fill="none"/></svg>
+                </button>
+                <button onClick={onClose} className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-red-500/70 transition-colors cursor-pointer" title="Close">
+                  <svg width="6" height="6" viewBox="0 0 6 6" fill="none"><path d="M1 1l4 4M5 1L1 5" stroke="rgba(255,255,255,0.7)" strokeWidth="1.2" strokeLinecap="round"/></svg>
+                </button>
+              </div>
+            }
+          />
+        </div>
+      </Rnd>
+    </>
+  );
+};
 
 export default Space;

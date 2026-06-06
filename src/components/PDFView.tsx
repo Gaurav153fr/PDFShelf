@@ -7,6 +7,7 @@ import { ScrollArea } from "./ui/scroll-area";
 const PDFView = ({ path }: { path: string }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const renderTaskRef = useRef<RenderTask | null>(null); // ← track active render
+  const pdfRef = useRef<PDFDocumentProxy | null>(null);
 
   useEffect(() => {
     if (!path || !containerRef.current) return;
@@ -21,6 +22,7 @@ const PDFView = ({ path }: { path: string }) => {
         const pdf: PDFDocumentProxy = await pdfjsLib.getDocument({
           data: fileData
         }).promise;
+        pdfRef.current = pdf;
         console.log("PDF loaded, pages:", pdf.numPages); // ← add this
         //  containerRef.current.innerHTML = "";
 
@@ -70,6 +72,10 @@ const PDFView = ({ path }: { path: string }) => {
       if (renderTaskRef.current) {
         renderTaskRef.current.cancel();
         renderTaskRef.current = null;
+      }
+      if (pdfRef.current) {
+        pdfRef.current.destroy();
+        pdfRef.current = null;
       }
       if (containerRef.current) containerRef.current.innerHTML = "";
     };

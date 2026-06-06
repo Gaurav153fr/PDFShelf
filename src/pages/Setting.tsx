@@ -7,6 +7,9 @@ const Setting = () => {
   const [folders, setFolders] = useState<ScanFolder[]>([]);
   const [newFolderPath, setNewFolderPath] = useState('');
   const [loading, setLoading] = useState(true);
+  const [lowMemory, setLowMemory] = useState(() => {
+    return localStorage.getItem('pdf-shelf-low-memory') !== 'false';
+  });
 
   const loadFolders = async () => {
     setLoading(true);
@@ -47,6 +50,12 @@ const Setting = () => {
       alert("Database cleared successfully. You may need to restart the app.");
       await loadFolders();
     }
+  };
+
+  const handleLowMemoryToggle = () => {
+    const next = !lowMemory;
+    setLowMemory(next);
+    localStorage.setItem('pdf-shelf-low-memory', String(next));
   };
 
   if (loading) return <div className="p-4 text-white">Loading settings...</div>;
@@ -97,6 +106,37 @@ const Setting = () => {
             />
             <button onClick={handleAddFolder} className={buttonVariants({ variant: "default" })}>
               Add Folder
+            </button>
+          </div>
+        </div>
+
+        <hr className="border-white/10" />
+
+        {/* Performance */}
+        <div>
+          <h2 className="text-xl font-bold mb-4">Performance</h2>
+          <div className="p-4 bg-[#1a1a1f] rounded-lg border border-white/10 flex justify-between items-center">
+            <div>
+              <div className="font-medium text-sm">Low Memory Mode</div>
+              <div className="text-xs text-neutral-500 mt-0.5">
+                {lowMemory
+                  ? "Only the active space stays loaded. Inactive spaces are unloaded to save RAM."
+                  : "All spaces stay loaded in memory for instant switching (uses more RAM)."}
+              </div>
+            </div>
+            <button
+              onClick={handleLowMemoryToggle}
+              className="relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 cursor-pointer"
+              style={{
+                background: lowMemory ? 'rgba(99,102,241,0.8)' : 'rgba(255,255,255,0.15)',
+              }}
+            >
+              <div
+                className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200"
+                style={{
+                  transform: lowMemory ? 'translateX(22px)' : 'translateX(2px)',
+                }}
+              />
             </button>
           </div>
         </div>
