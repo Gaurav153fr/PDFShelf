@@ -9,6 +9,77 @@ import type { Tile, FloatingWindow } from "@/components/Space";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PdfCover from "@/components/PDFCover";
 import { toJpeg } from "html-to-image";
+import { Link } from "react-router-dom";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+
+const SpaceItem = ({ 
+  space, 
+  currentSpace, 
+  handleSpaceChange, 
+  spacesLength, 
+  handleDelete, 
+  handleRename 
+}: any) => {
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [renameValue, setRenameValue] = useState(space.name);
+
+  return (
+    <div className="group relative flex">
+      <Popover open={isRenaming} onOpenChange={setIsRenaming}>
+        <PopoverTrigger asChild>
+          <button
+            className={`flex-1 px-3 py-2 rounded-lg cursor-pointer transition-all text-xs font-semibold select-none text-left pr-8
+              ${space.id === currentSpace
+                ? "bg-primary text-primary-foreground shadow-[0_2px_12px_var(--theme-accent-glow)]"
+                : "bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-foreground border border-white/5"
+              }`}
+            onClick={() => handleSpaceChange(space.id)}
+            onDoubleClick={() => { setIsRenaming(true); setRenameValue(space.name); }}
+          >
+            {space.name}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-56 p-3 flex gap-2" side="right" align="start">
+          <input 
+            value={renameValue} 
+            onChange={e => setRenameValue(e.target.value)} 
+            onKeyDown={e => {
+              if (e.key === 'Enter') {
+                handleRename(space.id, renameValue);
+                setIsRenaming(false);
+              }
+            }}
+            className="flex-1 bg-background border border-border rounded px-2 py-1 text-sm focus:outline-none focus:border-primary"
+            autoFocus
+          />
+          <button 
+            onClick={() => {
+              handleRename(space.id, renameValue);
+              setIsRenaming(false);
+            }}
+            className="bg-primary text-primary-foreground px-3 py-1 rounded text-sm font-medium hover:bg-primary/90 cursor-pointer"
+          >
+            Save
+          </button>
+        </PopoverContent>
+      </Popover>
+      {spacesLength > 1 && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            handleDelete(space);
+          }}
+          className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded flex items-center justify-center text-neutral-500 hover:bg-red-500/80 hover:text-white opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
+          title="Delete space"
+        >
+          <Trash2 size={12} />
+        </button>
+      )}
+    </div>
+  );
+};
 
 interface SpaceData {
   id: string;
@@ -35,7 +106,7 @@ const getSnapOptions = (
       {
         zone: "full",
         label: "Open",
-        icon: <div className="w-10 h-8 rounded border border-indigo-400/50 bg-indigo-500/20" />,
+       icon: <div className="w-10 h-8 rounded border border-border bg-primary/10" />,
       },
     ];
   }
@@ -47,7 +118,7 @@ const getSnapOptions = (
         label: "Left",
         icon: (
           <div className="w-10 h-8 flex gap-0.5">
-            <div className="flex-1 rounded-l border border-indigo-400/50 bg-indigo-500/30" />
+            <div className="flex-1 rounded-l border border-border bg-primary/10" />
             <div className="flex-1 rounded-r border border-white/10 bg-white/5" />
           </div>
         ),
@@ -58,50 +129,54 @@ const getSnapOptions = (
         icon: (
           <div className="w-10 h-8 flex gap-0.5">
             <div className="flex-1 rounded-l border border-white/10 bg-white/5" />
-            <div className="flex-1 rounded-r border border-indigo-400/50 bg-indigo-500/30" />
+            <div className="flex-1 rounded-r border border-border bg-primary/10" />
           </div>
         ),
       },
     ];
   }
 
-  if (tileCount === 2) {
-    return [
-      {
-        zone: "left",
-        label: "Left",
-        icon: (
-          <div className="w-10 h-8 flex gap-0.5">
-            <div className="flex-[1.2] rounded-l border border-indigo-400/50 bg-indigo-500/30" />
-            <div className="flex-1 border border-white/10 bg-white/5" />
-            <div className="flex-1 rounded-r border border-white/10 bg-white/5" />
-          </div>
-        ),
-      },
-      {
-        zone: "middle",
-        label: "Middle",
-        icon: (
-          <div className="w-10 h-8 flex gap-0.5">
-            <div className="flex-1 rounded-l border border-white/10 bg-white/5" />
-            <div className="flex-[1.2] border border-indigo-400/50 bg-indigo-500/30" />
-            <div className="flex-1 rounded-r border border-white/10 bg-white/5" />
-          </div>
-        ),
-      },
-      {
-        zone: "right",
-        label: "Right",
-        icon: (
-          <div className="w-10 h-8 flex gap-0.5">
-            <div className="flex-1 rounded-l border border-white/10 bg-white/5" />
-            <div className="flex-1 border border-white/10 bg-white/5" />
-            <div className="flex-[1.2] rounded-r border border-indigo-400/50 bg-indigo-500/30" />
-          </div>
-        ),
-      },
-    ];
-  }
+ if (tileCount === 2) {
+  return [
+    {
+      zone: "left",
+      label: "Left",
+      icon: (
+        <div className="w-10 h-8 flex gap-0.5">
+          {/* Active Highlighted Zone */}
+          <div className="flex-[1.2] rounded-l border border-border bg-primary/25" />
+          {/* Faint Background Zones */}
+          <div className="flex-1 border border-neutral-200 dark:border-white/5 bg-neutral-100/50 dark:bg-white/5" />
+          <div className="flex-1 rounded-r border border-neutral-200 dark:border-white/5 bg-neutral-100/50 dark:bg-white/5" />
+        </div>
+      ),
+    },
+    {
+      zone: "middle",
+      label: "Middle",
+      icon: (
+        <div className="w-10 h-8 flex gap-0.5">
+          <div className="flex-1 rounded-l border border-neutral-200 dark:border-white/5 bg-neutral-100/50 dark:bg-white/5" />
+          {/* Active Highlighted Zone */}
+          <div className="flex-[1.2] border border-border bg-primary/25" />
+          <div className="flex-1 rounded-r border border-neutral-200 dark:border-white/5 bg-neutral-100/50 dark:bg-white/5" />
+        </div>
+      ),
+    },
+    {
+      zone: "right",
+      label: "Right",
+      icon: (
+        <div className="w-10 h-8 flex gap-0.5">
+          <div className="flex-1 rounded-l border border-neutral-200 dark:border-white/5 bg-neutral-100/50 dark:bg-white/5" />
+          <div className="flex-1 border border-neutral-200 dark:border-white/5 bg-neutral-100/50 dark:bg-white/5" />
+          {/* Active Highlighted Zone */}
+          <div className="flex-[1.2] rounded-r border border-border bg-primary/25" />
+        </div>
+      ),
+    },
+  ];
+}
 
   // FIX 3: 3 tiles — show a disabled "full" indicator in the snap bar
   // instead of the red overlay. The bar stays visible so the user sees
@@ -345,6 +420,9 @@ const Test = () => {
   const [dragFile, setDragFile]                     = useState<FileEntry | null>(null);
   const [ghostPos, setGhostPos]                     = useState({ x: 0, y: 0 });
   const [hoveredZone, setHoveredZone]               = useState<SnapZone | null>(null);
+  const [showSpacesTutorial, setShowSpacesTutorial] = useState(() => {
+    return localStorage.getItem('pdf-shelf-first-time-spaces') !== 'true';
+  });
   const [isFloatDragging, setIsFloatDragging]       = useState(false);
   const [spacePreviews, setSpacePreviews]           = useState<Record<string, string>>({});
   const [spaceTileCounts, setSpaceTileCounts]       = useState<Record<string, number>>({});
@@ -406,7 +484,18 @@ const Test = () => {
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
-  const handleDoubleClick = useCallback((file: FileEntry) => {
+  const handleDoubleClick = useCallback(async (file: FileEntry) => {
+    const ext = file.path.split('.').pop()?.toLowerCase() || '';
+    if (ext !== 'pdf') {
+      try {
+        const { openUrl } = await import('@tauri-apps/plugin-opener');
+        await openUrl(file.path);
+      } catch (err) {
+        console.error("Failed to open externally", err);
+      }
+      return;
+    }
+
     const newId = `space-${Date.now()}`;
     setSpaces(prev => [...prev, { id: newId, name: `Space ${prev.length + 1}`, openedFiles: [file] }]);
     setCurrentSpace(newId);
@@ -539,9 +628,32 @@ setTimeout(() => {
 
   return (
     <div
-      className="w-screen h-screen flex relative overflow-hidden"
+      className="w-screen h-screen flex relative overflow-hidden bg-background text-foreground transition-all duration-300"
       style={{ cursor: isDragging ? "grabbing" : "default" }}
     >
+      <Dialog open={showSpacesTutorial} onOpenChange={(open) => {
+          setShowSpacesTutorial(open);
+          if (!open) localStorage.setItem('pdf-shelf-first-time-spaces', 'true');
+      }}>
+          <DialogContent className="sm:max-w-md bg-card border-border">
+            <DialogHeader>
+              <DialogTitle className="text-foreground">Welcome to Spaces! 🚀</DialogTitle>
+              <DialogDescription className="pt-2 text-muted-foreground">
+                Spaces are smart collections where you can open files in split-screen or floating windows. 
+                Everything you arrange in a Space is automatically saved—even after you quit the app!
+                <br /><br />
+                Drag and drop files from the sidebar to the main area to add them to your current space.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button className="cursor-pointer" onClick={() => {
+                  setShowSpacesTutorial(false);
+                  localStorage.setItem('pdf-shelf-first-time-spaces', 'true');
+              }}>Got it!</Button>
+            </DialogFooter>
+          </DialogContent>
+      </Dialog>
+      
       <DragGhost file={dragFile} x={ghostPos.x} y={ghostPos.y} visible={isDragging} />
 
       {/* FIX 3: snap bar always shows when dragging (no more immediate red overlay) */}
@@ -575,44 +687,47 @@ setTimeout(() => {
         {/* Spaces sidebar */}
         <div
           className="flex flex-col gap-1.5 p-2 shrink-0 z-10"
-          style={{ background: "rgba(8,8,12,0.97)", borderRight: "1px solid rgba(255,255,255,0.06)" }}
+          style={{ background: "var(--card)", borderRight: "1px solid var(--border)" }}
         >
+
+              <Link 
+  to="/" 
+  className=" my-3 text-sm font-medium transition-colors hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+  style={{ 
+    color: "var(--primary)",
+    // Optional: sets the focus ring color to match your theme accent as well
+    ["--tw-ring-color" as any]: "var(--primary)" 
+  }}
+>
+  Back to Library
+</Link>
           <div className="px-2 py-1 mb-1">
-            <span className="text-[9px] text-neutral-700 tracking-widest uppercase font-semibold">Spaces</span>
+            <span className="text-[9px] text-muted-foreground tracking-widest uppercase font-semibold">Spaces</span>
           </div>
+
+     
           {spaces.map(space => (
-            <div key={space.id} className="group relative flex">
-              <button
-                className={`flex-1 px-3 py-2 rounded-lg cursor-pointer transition-all text-white text-xs font-medium select-none text-left pr-8
-                  ${space.id === currentSpace
-                    ? "bg-indigo-600/80 shadow-[0_2px_12px_rgba(99,102,241,0.3)]"
-                    : "bg-white/4 hover:bg-white/8 text-neutral-400 hover:text-neutral-200"
-                  }`}
-                onClick={() => handleSpaceChange(space.id)}
-              >
-                {space.name}
-              </button>
-              {spaces.length > 1 && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (window.confirm(`Are you sure you want to delete ${space.name}?`)) {
-                      setSpaces(prev => {
-                        const next = prev.filter(s => s.id !== space.id);
-                        if (currentSpace === space.id && next.length > 0) {
-                          setCurrentSpace(next[0].id);
-                        }
-                        return next;
-                      });
+            <SpaceItem 
+              key={space.id}
+              space={space} 
+              currentSpace={currentSpace} 
+              handleSpaceChange={handleSpaceChange} 
+              spacesLength={spaces.length} 
+              handleDelete={(space: any) => {
+                if (window.confirm(`Are you sure you want to delete ${space.name}?`)) {
+                  setSpaces(prev => {
+                    const next = prev.filter(s => s.id !== space.id);
+                    if (currentSpace === space.id && next.length > 0) {
+                      setCurrentSpace(next[0].id);
                     }
-                  }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded flex items-center justify-center text-neutral-500 hover:bg-red-500/80 hover:text-white opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
-                  title="Delete space"
-                >
-                  <Trash2 size={12} />
-                </button>
-              )}
-            </div>
+                    return next;
+                  });
+                }
+              }} 
+              handleRename={(id: string, name: string) => {
+                setSpaces(prev => prev.map(s => s.id === id ? { ...s, name } : s));
+              }}
+            />
           ))}
           <button
             onClick={() => {

@@ -67,24 +67,24 @@ const ItemCard = memo(({
 
   return (
     <>
-<div
-  style={{ width: '100%', height: isCompact ? 56 : 96 }}
-  onMouseDown={(e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    onDragStart(file, e.clientX, e.clientY);
+      <div
+        style={{ width: '100%', height: isCompact ? 56 : 96 }}
+        onMouseDown={(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          onDragStart(file, e.clientX, e.clientY);
 
-    const handleMouseUp = (ev: MouseEvent) => {
-      onDragEnd(ev.clientX, ev.clientY);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-    window.addEventListener('mouseup', handleMouseUp);
-  }}
->
+          const handleMouseUp = (ev: MouseEvent) => {
+            onDragEnd(ev.clientX, ev.clientY);
+            window.removeEventListener('mouseup', handleMouseUp);
+          };
+          window.addEventListener('mouseup', handleMouseUp);
+        }}
+      >
         <div
           ref={cardRef}
-          className={`w-full h-full rounded-md border border-[#1f0a5c] bg-gray-900 shadow-md
-            hover:shadow-xl hover:border-indigo-700/60 transition-all duration-150
+          className={`w-full h-full rounded-md border border-border bg-card shadow-md
+            hover:shadow-lg hover:border-primary/60 transition-all duration-150
             ${file.deleted === 1 ? 'opacity-50 grayscale' : ''}
           `}
           style={{ cursor: 'grab' }}
@@ -93,7 +93,7 @@ const ItemCard = memo(({
             <ContextMenuTrigger
               className={`flex cursor-grab h-full w-full items-center overflow-hidden
                 ${isCompact ? 'px-2 py-1 gap-2' : 'p-3 gap-0'}
-                ${isSelected ? 'border border-indigo-600 rounded-md' : ''}
+                ${isSelected ? 'border border-primary rounded-md' : ''}
               `}
               onClick={onSelect}
               onDoubleClick={onDoubleClick}
@@ -106,7 +106,8 @@ const ItemCard = memo(({
                   width: isCompact ? '28px' : '48px',
                   height: isCompact ? '40px' : '64px',
                   marginRight: isCompact ? '0' : '16px',
-                  background: 'rgba(99,102,241,0.08)',
+                  background: 'var(--background)',
+                  border: '1px solid var(--border)',
                 }}
               >
                 <PdfCover filePath={file.path} thumbnailPath={file.thumbnailPath} id={file.id} />
@@ -119,15 +120,15 @@ const ItemCard = memo(({
                 </span>
                 {!isCompact && (
                   <>
-                    <div className="text-[10px] text-gray-400 mt-0.5 flex gap-2">
+                    <div className="text-[10px] text-muted-foreground mt-0.5 flex gap-2">
                       <span>{formatSize(file.sizeBytes)}</span>
                       <span>{file.createdAt ? new Date(file.createdAt).toLocaleDateString() : 'Unknown date'}</span>
                     </div>
-                    <span className="text-[10px] text-gray-500 truncate">{file.path}</span>
+                    <span className="text-[10px] text-muted-foreground/70 truncate">{file.path}</span>
                     {file.tags && (
                       <div className="flex gap-1 mt-1 overflow-hidden">
                         {file.tags.split(',').map((t, i) => (
-                          <span key={i} className="text-[8px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 truncate max-w-15">
+                          <span key={i} className="text-[8px] px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 truncate max-w-15">
                             {t.trim()}
                           </span>
                         ))}
@@ -136,9 +137,9 @@ const ItemCard = memo(({
                   </>
                 )}
                 {isCompact && (
-                  <div className="text-[9px] text-gray-500 truncate leading-tight flex justify-between mt-1">
+                  <div className="text-[9px] text-muted-foreground/80 truncate leading-tight flex justify-between mt-1">
                     <span>{formatSize(file.sizeBytes)}</span>
-                    {file.tags && <span className="text-indigo-400">{file.tags.split(',')[0]}</span>}
+                    {file.tags && <span className="text-primary font-bold">{file.tags.split(',')[0]}</span>}
                   </div>
                 )}
               </div>
@@ -150,7 +151,7 @@ const ItemCard = memo(({
               </div>
             </ContextMenuTrigger>
 
-            <ContextMenuContent className="w-48 bg-[#121218] text-white border-white/10 backdrop-blur-xl">
+            <ContextMenuContent className="w-48 bg-card text-foreground border border-border backdrop-blur-xl">
               <ContextMenuGroup>
                 <ContextMenuItem className="cursor-pointer focus:bg-white/10" onClick={async () => {
                   const newTag = window.prompt("Enter tags (comma separated):", file.tags || '');
@@ -158,7 +159,7 @@ const ItemCard = memo(({
                 }}>Add / Edit Tags</ContextMenuItem>
                 <ContextMenuItem className="cursor-pointer focus:bg-white/10" onClick={() => setShowProperties(true)}>Properties</ContextMenuItem>
               </ContextMenuGroup>
-              <ContextMenuSeparator className="bg-white/10" />
+              <ContextMenuSeparator className="bg-border" />
               <ContextMenuGroup>
                 {file.deleted === 0 ? (
                   <ContextMenuItem className="cursor-pointer text-red-400 focus:bg-red-500/20 focus:text-red-300" onClick={async () => { await softDeletePDF(file.id); onFileChanged(); }}>
@@ -183,35 +184,35 @@ const ItemCard = memo(({
       </div>
 
       <Dialog open={showProperties} onOpenChange={setShowProperties}>
-        <DialogContent className="bg-[#121218] border-white/10 text-white sm:max-w-md">
+        <DialogContent className="bg-card border border-border text-foreground sm:max-w-md">
           <DialogHeader><DialogTitle>Properties</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2 text-sm">
             <div>
-              <span className="text-neutral-400 block text-xs uppercase tracking-wider mb-1">Name</span>
-              <div className="bg-black/50 p-2 rounded border border-white/5 break-all">{file.name}</div>
+              <span className="text-muted-foreground block text-xs uppercase tracking-wider mb-1">Name</span>
+              <div className="bg-background/50 p-2 rounded border border-border/40 break-all">{file.name}</div>
             </div>
             <div>
-              <span className="text-neutral-400 block text-xs uppercase tracking-wider mb-1">Path</span>
-              <div className="bg-black/50 p-2 rounded border border-white/5 break-all font-mono text-xs">{file.path}</div>
+              <span className="text-muted-foreground block text-xs uppercase tracking-wider mb-1">Path</span>
+              <div className="bg-background/50 p-2 rounded border border-border/40 break-all font-mono text-xs">{file.path}</div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <span className="text-neutral-400 block text-xs uppercase tracking-wider mb-1">Size</span>
-                <div className="bg-black/50 p-2 rounded border border-white/5">{formatSize(file.sizeBytes)}</div>
+                <span className="text-muted-foreground block text-xs uppercase tracking-wider mb-1">Size</span>
+                <div className="bg-background/50 p-2 rounded border border-border/40">{formatSize(file.sizeBytes)}</div>
               </div>
               <div>
-                <span className="text-neutral-400 block text-xs uppercase tracking-wider mb-1">Tags</span>
-                <div className="bg-black/50 p-2 rounded border border-white/5">{file.tags || 'None'}</div>
+                <span className="text-muted-foreground block text-xs uppercase tracking-wider mb-1">Tags</span>
+                <div className="bg-background/50 p-2 rounded border border-border/40">{file.tags || 'None'}</div>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <span className="text-neutral-400 block text-xs uppercase tracking-wider mb-1">Created At</span>
-                <div className="bg-black/50 p-2 rounded border border-white/5">{file.createdAt ? new Date(file.createdAt).toLocaleString() : 'Unknown'}</div>
+                <span className="text-muted-foreground block text-xs uppercase tracking-wider mb-1">Created At</span>
+                <div className="bg-background/50 p-2 rounded border border-border/40">{file.createdAt ? new Date(file.createdAt).toLocaleString() : 'Unknown'}</div>
               </div>
               <div>
-                <span className="text-neutral-400 block text-xs uppercase tracking-wider mb-1">Modified At</span>
-                <div className="bg-black/50 p-2 rounded border border-white/5">{file.modifiedAt ? new Date(file.modifiedAt).toLocaleString() : 'Unknown'}</div>
+                <span className="text-muted-foreground block text-xs uppercase tracking-wider mb-1">Modified At</span>
+                <div className="bg-background/50 p-2 rounded border border-border/40">{file.modifiedAt ? new Date(file.modifiedAt).toLocaleString() : 'Unknown'}</div>
               </div>
             </div>
           </div>

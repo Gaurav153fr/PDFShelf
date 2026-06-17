@@ -123,8 +123,117 @@
     }
   body {
     @apply bg-background text-foreground;
+    font-family: var(--theme-font-family, 'JetBrains Mono Variable', monospace);
+    font-size: var(--theme-font-size, 14px);
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     }
-  html {
-    @apply font-mono;
-    }
+ html {
+  /* Set both the layout background and the canvas backdrop to match your active theme */
+  background-color: var(--background, #000000) !important;
+  color: var(--text, #ffffff);
+  
+  font-family: var(--theme-font-family, 'JetBrains Mono Variable', monospace);
+  font-size: var(--theme-font-size, 14px);
+  
+  /* Critical: Locks down the main browser window frame from elastic scrolling */
+  overflow: hidden; 
+  height: 100%;
+}
+}
+
+/* ── Custom Theme Patterns ── */
+.theme-pattern-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--theme-bg-opacity, 0.4);
+}
+
+.theme-pattern-grid {
+  background-size: 24px 24px;
+  background-image: 
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+}
+
+.theme-pattern-dots {
+  background-size: 18px 18px;
+  background-image: radial-gradient(var(--border) 1.5px, transparent 1.5px);
+}
+
+.theme-pattern-stripes {
+  background-size: 30px 30px;
+  background-image: linear-gradient(45deg, var(--border) 12.5%, transparent 12.5%, transparent 50%, var(--border) 50%, var(--border) 62.5%, transparent 62.5%, transparent);
+}
+
+.theme-pattern-neon-grid {
+  background-size: 40px 40px;
+  background-image: 
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+}
+
+.theme-pattern-gradient-glow {
+  background: radial-gradient(circle at 15% 25%, rgba(99, 102, 241, 0.15) 0%, transparent 40%),
+              radial-gradient(circle at 85% 75%, rgba(236, 72, 153, 0.15) 0%, transparent 40%),
+              radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.08) 0%, transparent 50%);
+}
+
+/* Animated Patterns */
+@keyframes grid-scroll {
+  from { background-position: 0 0; }
+  to { background-position: 40px 40px; }
+}
+.theme-pattern-neon-grid.theme-animated {
+  animation: grid-scroll 25s linear infinite;
+}
+
+@keyframes dots-float {
+  0% { background-position: 0 0; }
+  50% { background-position: 5px 5px; }
+  100% { background-position: 0 0; }
+}
+.theme-pattern-dots.theme-animated {
+  animation: dots-float 15s ease-in-out infinite;
+}
+
+@keyframes aurora-flow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.theme-pattern-gradient-glow.theme-animated {
+  background-size: 200% 200%;
+  animation: aurora-flow 20s ease infinite;
+}
+
+/* Custom Image Background */
+.theme-bg-image-container {
+  background-image: var(--theme-bg-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: var(--theme-bg-opacity, 0.8);
+}
+
+/* Glow Highlights */
+.theme-glow-button {
+  transition: all 0.2s ease;
+}
+.theme-glow-button:hover {
+  box-shadow: 0 0 calc(var(--theme-glow-strength, 1) * 6px) var(--theme-accent-glow);
+  border-color: var(--primary) !important;
+}
+
+.theme-border-glow-active {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 calc(var(--theme-glow-strength, 1) * 4px) var(--theme-accent-glow);
+}
+
+#root {
+  height: 100%;
+  width: 100%;
+  background-color: var(--background, #000000);
+  overflow: hidden;
 }

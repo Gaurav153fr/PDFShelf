@@ -47,6 +47,7 @@ async fn scan_folders_async(
     app: AppHandle,
     allowed_paths: Vec<String>,
     blocked_paths: Vec<String>,
+    experimental_file_types: bool,
 ) -> Vec<FileInfo> {
     let handle = app.clone();
 
@@ -63,9 +64,19 @@ async fn scan_folders_async(
                         return false;
                     }
                     let p = e.path().to_string_lossy();
-                    if !p.to_lowercase().ends_with(".pdf") {
+                    let p_lower = p.to_lowercase();
+                    
+                    let is_pdf = p_lower.ends_with(".pdf");
+                    let is_experimental = p_lower.ends_with(".epub")
+                        || p_lower.ends_with(".html")
+                        || p_lower.ends_with(".md")
+                        || p_lower.ends_with(".txt")
+                        || p_lower.ends_with(".djvu");
+                    
+                    if !is_pdf && (!experimental_file_types || !is_experimental) {
                         return false;
                     }
+
                     // Reject files under blocked paths
                     for blocked in &blocked_paths {
                         if p.starts_with(blocked.as_str()) {
@@ -106,30 +117,33 @@ async fn scan_folders_async(
         .collect();
 
     let total = all_files.len();
+    let now = std::time::Instant::now();
+    let mut last_emit = now;
 
-    // Emit progress for each file (batched to avoid flooding the frontend)
+    // Emit progress for each file (throttled to avoid flooding the frontend)
     for (i, fi) in all_files.iter().enumerate() {
-        let _ = handle.emit(
-            "scan-progress",
-            ScanProgress {
-                current_file: fi.name.clone(),
-                total_found: i + 1,
-                done: i + 1 == total,
-            },
-        );
+        if last_emit.elapsed().as_millis() > 250 {
+            let _ = handle.emit(
+                "scan-progress",
+                ScanProgress {
+                    current_file: fi.name.clone(),
+                    total_found: i + 1,
+                    done: false,
+                },
+            );
+            last_emit = std::time::Instant::now();
+        }
     }
 
-    // Final done event if no files found
-    if total == 0 {
-        let _ = handle.emit(
-            "scan-progress",
-            ScanProgress {
-                current_file: String::new(),
-                total_found: 0,
-                done: true,
-            },
-        );
-    }
+    // Final done event
+    let _ = handle.emit(
+        "scan-progress",
+        ScanProgress {
+            current_file: String::new(),
+            total_found: total,
+            done: true,
+        },
+    );
 
     all_files
 }
@@ -141,11 +155,15 @@ fn scan_folder(path: String) -> Vec<FileInfo> {
         .into_iter()
         .filter_map(|e| e.ok())
         .filter(|e| {
-            e.file_type().is_file()
-                && e.path()
-                    .to_string_lossy()
-                    .to_lowercase()
-                    .ends_with(".pdf")
+            if !e.file_type().is_file() {
+                return false;
+            }
+            let p_lower = e.path().to_string_lossy().to_lowercase();
+            p_lower.ends_with(".pdf")
+                || p_lower.ends_with(".epub")
+                || p_lower.ends_with(".html")
+                || p_lower.ends_with(".md")
+                || p_lower.ends_with(".txt")
         })
         .filter_map(|entry| {
             let meta = entry.metadata().ok()?;
@@ -221,6 +239,7 @@ fn get_cli_args() -> Vec<String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_sql::Builder::default().build())

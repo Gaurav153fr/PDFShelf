@@ -104,10 +104,14 @@ async function triggerAsyncScan() {
   // If no allowed folders, nothing to do
   if (allowedPaths.length === 0) return;
 
+  const settings = await getSettings();
+  const experimentalFileTypes = settings['experimental_file_types'] === 'true';
+
   // This command is async and runs in the background. It will emit 'scan-progress' events.
   const filePaths: any[] = await invoke("scan_folders_async", {
     allowedPaths,
     blockedPaths,
+    experimentalFileTypes,
   });
 
   const thumbnailDir = await getThumbnailsDir();
@@ -220,7 +224,8 @@ function mapDBRowsToFiles(rows: any[]): FileEntry[] {
     thumbnailPath: r.thumbnailPath,
     sizeBytes: r.size_bytes,
     deleted: r.deleted,
-    tags: r.tags || ''
+    tags: r.tags || '',
+    bookmarked: r.bookmarked || 0
   }));
 }
 
@@ -254,6 +259,12 @@ async function permanentlyDeletePDF(id: number) {
 async function updateTags(id: number, tags: string) {
   const db = await initDatabase();
   await db.execute(`UPDATE pdfs SET tags = $1 WHERE id = $2`, [tags, id]);
+}
+
+async function toggleBookmark(id: number, currentStatus: number) {
+  const db = await initDatabase();
+  const nextStatus = currentStatus === 1 ? 0 : 1;
+  await db.execute(`UPDATE pdfs SET bookmarked = $1 WHERE id = $2`, [nextStatus, id]);
 }
 
 async function clearDatabase() {
@@ -329,6 +340,7 @@ export {
   restorePDF,
   permanentlyDeletePDF,
   updateTags,
+  toggleBookmark,
   clearDatabase,
   getSettings,
   updateSetting,

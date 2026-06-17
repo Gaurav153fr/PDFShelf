@@ -1,6 +1,7 @@
 import PDFpage from "@/pages/PDFpage";
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Rnd } from "react-rnd";
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 
 export const MAX_TILES  = 3;
 export const MAX_FLOATS = 2;
@@ -32,12 +33,6 @@ export interface FloatingWindow {
   zIndex: number;
   scrollTop?: number;
 }
-
-const getTileStyle = (count: number): React.CSSProperties => {
-  if (count === 1) return { width: "100%", height: "100%" };
-  if (count === 2) return { width: "50%", height: "100%" };
-  return { width: "33.333%", height: "100%" };
-};
 
 let zCounter = 100;
 
@@ -198,38 +193,49 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
   const empty           = tiles.length === 0 && floats.length === 0;
 
   return (
-    <div className="w-full h-full relative overflow-hidden select-none" style={{ background: "#0a0a0c" }}>
+    <div className="w-full h-full relative overflow-hidden select-none" style={{ background: "var(--background)" }}>
 
-      {/* ── Tiled strip ──────────────────────────────────── */}
+      {/* ── Tiled strip with resizable panels ──────────────────────────────────── */}
       {tiles.length > 0 && !maximizedTile && (
-        <div className="absolute inset-0 flex" style={{ gap: "3px", padding: "3px" }}>
-          {sortedTiles.map(tile => (
-            <TileWindow
-              key={tile.id}
-              tile={tile}
-              totalTiles={tiles.length}
-              onClose={() => removeTile(tile.id)}
-              onTileToFloat={tileToFloat}
-              onMaximize={() => setMaximized(tile.id, true)}
-              onScrollChange={(scrollTop) => setTiles(prev => prev.map(t => t.id === tile.id ? { ...t, scrollTop } : t))}
-              onSwapLeft={() => {
-                const idx = sortedTiles.findIndex(t => t.id === tile.id);
-                if (idx > 0) swapTiles(tile.id, sortedTiles[idx - 1].id);
-              }}
-              onSwapRight={() => {
-                const idx = sortedTiles.findIndex(t => t.id === tile.id);
-                if (idx < sortedTiles.length - 1) swapTiles(tile.id, sortedTiles[idx + 1].id);
-              }}
-              isFirst={tile.slot === 0}
-              isLast={tile.slot === tiles.length - 1}
-            />
-          ))}
+        <div className="absolute inset-0" style={{ padding: "3px" }}>
+          <ResizablePanelGroup orientation="horizontal">
+            {sortedTiles.map((tile, idx) => (
+              <React.Fragment key={tile.id}>
+                {idx > 0 && (
+                  <ResizableHandle className="w-1.5 hover:bg-primary/50 relative group flex items-center justify-center bg-transparent border-none">
+                    <div className="w-[1.5px] h-12 rounded bg-border group-hover:bg-primary transition-colors" />
+                  </ResizableHandle>
+                )}
+                <ResizablePanel minSize={15}>
+                  <div className="w-full h-full p-0.5">
+                    <TileWindow
+                      tile={tile}
+                      onClose={() => removeTile(tile.id)}
+                      onTileToFloat={tileToFloat}
+                      onMaximize={() => setMaximized(tile.id, true)}
+                      onScrollChange={(scrollTop) => setTiles(prev => prev.map(t => t.id === tile.id ? { ...t, scrollTop } : t))}
+                      onSwapLeft={() => {
+                        const idx = sortedTiles.findIndex(t => t.id === tile.id);
+                        if (idx > 0) swapTiles(tile.id, sortedTiles[idx - 1].id);
+                      }}
+                      onSwapRight={() => {
+                        const idx = sortedTiles.findIndex(t => t.id === tile.id);
+                        if (idx < sortedTiles.length - 1) swapTiles(tile.id, sortedTiles[idx + 1].id);
+                      }}
+                      isFirst={tile.slot === 0}
+                      isLast={tile.slot === tiles.length - 1}
+                    />
+                  </div>
+                </ResizablePanel>
+              </React.Fragment>
+            ))}
+          </ResizablePanelGroup>
         </div>
       )}
 
       {/* ── Maximized overlay ──────────────────────────── */}
       {maximizedTile && (
-        <div className="absolute inset-0 z-100" style={{ background: "#0e0e12" }}>
+        <div className="absolute inset-0 z-100" style={{ background: "var(--background)" }}>
           <PDFpage
             path={maximizedTile.file.path}
             initialScroll={maximizedTile.scrollTop ?? 0}
@@ -238,7 +244,7 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
             rightControls={
               <button
                 onClick={() => setMaximized(maximizedTile.id, false)}
-                className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer"
+                className="w-4 h-4 rounded flex items-center justify-center  transition-colors cursor-pointer"
                 title="Restore split"
               >
                 <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
@@ -256,7 +262,7 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 pointer-events-none">
           <div
             className="w-11 h-11 rounded-xl flex items-center justify-center"
-            style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}
+            style={{ background: "var(--card)", border: "1px solid var(--border)" }}
           >
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
               <rect x="2" y="2" width="6" height="6" rx="1.5" fill="rgba(255,255,255,0.18)"/>
@@ -356,10 +362,9 @@ const Space = ({ spaceData, registerDrop, onFloatDragUpdate, isFloatSnapping, on
 
 // ─── TileWindow ───────────────────────────────────────────────
 const TileWindow = ({
-  tile, totalTiles, onClose, onTileToFloat, onMaximize, onSwapLeft, onSwapRight, isFirst, isLast, onScrollChange,
+  tile, onClose, onTileToFloat, onMaximize, onSwapLeft, onSwapRight, isFirst, isLast, onScrollChange,
 }: {
   tile: Tile;
-  totalTiles: number;
   onClose: () => void;
   onTileToFloat: (tile: Tile, dropX: number, dropY: number) => void;
   onMaximize: () => void;
@@ -404,8 +409,6 @@ const TileWindow = ({
     window.addEventListener("mouseup", onMouseUp);
   };
 
-  const style = getTileStyle(totalTiles);
-
   return (
     <>
       <div
@@ -415,15 +418,15 @@ const TileWindow = ({
       >
         <div
           className="rounded-xl overflow-hidden shadow-2xl flex items-center justify-center"
-          style={{ width: "180px", height: "120px", border: "1.5px solid rgba(99,102,241,0.5)", background: "rgba(14,14,20,0.95)", backdropFilter: "blur(8px)" }}
+          style={{ width: "180px", height: "120px", border: "1.5px solid var(--primary)", background: "var(--card)", backdropFilter: "blur(8px)" }}
         >
-          <span className="text-[10px] text-neutral-400 truncate px-2">{tile.file.name}</span>
+          <span className="text-[10px] text-muted-foreground truncate px-2">{tile.file.name}</span>
         </div>
       </div>
 
       <div
-        className="relative overflow-hidden rounded-lg shrink-0"
-        style={{ ...style, border: "1px solid rgba(255,255,255,0.07)", background: "#0e0e12" }}
+        className="relative overflow-hidden rounded-lg w-full h-full"
+        style={{ border: "1px solid var(--border)", background: "var(--card)" }}
       >
         <PDFpage
           path={tile.file.path}
@@ -431,28 +434,67 @@ const TileWindow = ({
           onScrollChange={onScrollChange}
           onHeaderMouseDown={handleHeaderMouseDown}
           rightControls={
-            <div className="flex items-center gap-1">
-              {!isFirst && (
-                <button onClick={onSwapLeft} className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" title="Move left">
-                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M5 1L2 4L5 7" stroke="rgba(255,255,255,0.6)" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </button>
-              )}
-              {!isLast && (
-                <button onClick={onSwapRight} className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" title="Move right">
-                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M3 1L6 4L3 7" stroke="rgba(255,255,255,0.6)" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </button>
-              )}
-              <button onClick={onMaximize} className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" title="Maximize">
-                <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M1 3V1h2M5 1h2v2M7 5v2H5M3 7H1V5" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" strokeLinecap="round"/></svg>
-              </button>
-              <button onClick={() => onTileToFloat(tile, window.innerWidth / 2, window.innerHeight / 2)} className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" title="Float">
-                <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M1 7L7 1M4 1h3v3" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" strokeLinecap="round"/></svg>
-              </button>
-              <button onClick={onClose} className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-red-500/70 transition-colors cursor-pointer" title="Close">
-                <svg width="6" height="6" viewBox="0 0 6 6" fill="none"><path d="M1 1l4 4M5 1L1 5" stroke="rgba(255,255,255,0.7)" strokeWidth="1.2" strokeLinecap="round"/></svg>
-              </button>
-            </div>
-          }
+  <div className="flex items-center gap-1.5 text-neutral-500 dark:text-muted-foreground">
+    {/* Swap Left Button */}
+    {!isFirst && (
+      <button 
+        onClick={onSwapLeft} 
+        className="w-5 h-5 rounded flex items-center justify-center text-neutral-600 dark:text-muted-foreground hover:text-neutral-900 dark:hover:text-foreground hover:bg-neutral-200/60 dark:hover:bg-muted-foreground/10 transition-colors cursor-pointer" 
+        title="Move left"
+      >
+        <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+          <path d="M5 1L2 4L5 7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </button>
+    )}
+
+    {/* Swap Right Button */}
+    {!isLast && (
+      <button 
+        onClick={onSwapRight} 
+        className="w-5 h-5 rounded flex items-center justify-center text-neutral-600 dark:text-muted-foreground hover:text-neutral-900 dark:hover:text-foreground hover:bg-neutral-200/60 dark:hover:bg-muted-foreground/10 transition-colors cursor-pointer" 
+        title="Move right"
+      >
+        <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+          <path d="M3 1L6 4L3 7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </button>
+    )}
+
+    {/* Maximize Button */}
+    <button 
+      onClick={onMaximize} 
+      className="w-5 h-5 rounded flex items-center justify-center text-neutral-600 dark:text-muted-foreground hover:text-neutral-900 dark:hover:text-foreground hover:bg-neutral-200/60 dark:hover:bg-muted-foreground/10 transition-colors cursor-pointer" 
+      title="Maximize"
+    >
+      <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+        <path d="M1 3V1h2M5 1h2v2M7 5v2H5M3 7H1V5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
+      </svg>
+    </button>
+
+    {/* Float Button */}
+    <button 
+      onClick={() => onTileToFloat(tile, window.innerWidth / 2, window.innerHeight / 2)} 
+      className="w-5 h-5 rounded flex items-center justify-center text-neutral-600 dark:text-muted-foreground hover:text-neutral-900 dark:hover:text-foreground hover:bg-neutral-200/60 dark:hover:bg-muted-foreground/10 transition-colors cursor-pointer" 
+      title="Float"
+    >
+      <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+        <path d="M1 7L7 1M4 1h3v3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
+      </svg>
+    </button>
+
+    {/* Close Button */}
+    <button 
+      onClick={onClose} 
+      className="w-5 h-5 rounded flex items-center justify-center text-neutral-600 dark:text-muted-foreground hover:text-white dark:hover:text-white hover:bg-red-500/90 dark:hover:bg-red-500/80 transition-colors cursor-pointer" 
+      title="Close"
+    >
+      <svg width="6" height="6" viewBox="0 0 6 6" fill="none">
+        <path d="M1 1l4 4M5 1L1 5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
+      </svg>
+    </button>
+  </div>
+}
         />
       </div>
     </>
@@ -534,12 +576,12 @@ const FloatWindow = ({ fw, isSnapping, onFocus, onMinimize, onClose, onSnapToTil
       >
         <div
           className="rounded-lg overflow-hidden shadow-2xl flex flex-col"
-          style={{ width: "300px", height: "200px", border: "1px solid rgba(99,102,241,0.5)", background: "rgba(14,14,20,0.95)", backdropFilter: "blur(8px)" }}
+          style={{ width: "300px", height: "200px", border: "1px solid var(--primary)", background: "var(--card)", backdropFilter: "blur(8px)" }}
         >
-          <div className="flex items-center px-3 py-2 bg-[#1a1a1a] border-b border-gray-800 text-xs font-bold text-gray-300 truncate">
+          <div className="flex items-center px-3 py-2 bg-card border-b border-border text-xs font-bold text-foreground truncate">
             {fw.file.name.split(/[\\/]/).pop()}
           </div>
-          <div className="flex-1 flex items-center justify-center text-gray-500 text-xs bg-[#0e0e12]">
+          <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs bg-background">
             Moving window...
           </div>
         </div>
@@ -555,11 +597,11 @@ const FloatWindow = ({ fw, isSnapping, onFocus, onMinimize, onClose, onSnapToTil
         enableUserSelectHack
         style={{
           zIndex: fw.zIndex,
-          border: "1px solid rgba(255,255,255,0.09)",
-          borderRadius: "12px",
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius)",
           overflow: "hidden",
           boxShadow: "0 24px 64px rgba(0,0,0,0.7)",
-          background: "#0e0e12",
+          background: "var(--card)",
           display: "flex",
           flexDirection: "column",
           transform: isSnapping ? "scale(0.85)" : "scale(1)",
@@ -574,19 +616,42 @@ const FloatWindow = ({ fw, isSnapping, onFocus, onMinimize, onClose, onSnapToTil
             onScrollChange={onScrollChange}
             onHeaderMouseDown={handleHeaderMouseDown}
             dragHandleClassName="float-drag-handle"
-            rightControls={
-              <div className="flex items-center gap-1">
-                <button onClick={onMinimize} className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" title="Minimize">
-                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M1 4h6" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" strokeLinecap="round"/></svg>
-                </button>
-                <button onClick={() => onSnapToTile()} className="w-4 h-4 rounded flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" title="Snap to tile">
-                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><rect x="1" y="1" width="6" height="6" rx="1" stroke="rgba(255,255,255,0.6)" strokeWidth="1.2" fill="none"/></svg>
-                </button>
-                <button onClick={onClose} className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-red-500/70 transition-colors cursor-pointer" title="Close">
-                  <svg width="6" height="6" viewBox="0 0 6 6" fill="none"><path d="M1 1l4 4M5 1L1 5" stroke="rgba(255,255,255,0.7)" strokeWidth="1.2" strokeLinecap="round"/></svg>
-                </button>
-              </div>
-            }
+       rightControls={
+  <div className="flex items-center gap-1.5 text-muted-foreground">
+    {/* Minimize Button */}
+    <button 
+      onClick={onMinimize} 
+      className="w-5 h-5 rounded flex items-center justify-center hover:text-foreground hover:bg-muted-foreground/10 transition-colors cursor-pointer" 
+      title="Minimize"
+    >
+      <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+        <path d="M1 4h6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
+      </svg>
+    </button>
+
+    {/* Snap to Tile Button */}
+    <button 
+      onClick={() => onSnapToTile()} 
+      className="w-5 h-5 rounded flex items-center justify-center hover:text-foreground hover:bg-muted-foreground/10 transition-colors cursor-pointer" 
+      title="Snap to tile"
+    >
+      <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+        <rect x="1" y="1" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.2" fill="none"/>
+      </svg>
+    </button>
+
+    {/* Close Button - Changes to a soft red highlight on hover */}
+    <button 
+      onClick={onClose} 
+      className="w-5 h-5 rounded flex items-center justify-center hover:text-white hover:bg-red-500/80 transition-colors cursor-pointer" 
+      title="Close"
+    >
+      <svg width="6" height="6" viewBox="0 0 6 6" fill="none">
+        <path d="M1 1l4 4M5 1L1 5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
+      </svg>
+    </button>
+  </div>
+}
           />
         </div>
       </Rnd>

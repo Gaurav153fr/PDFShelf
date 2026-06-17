@@ -4,6 +4,7 @@ import { pdfjsLib } from '@/lib/pdfSetup';
 import { Toggle } from '@/components/ui/toggle';
 import { Moon, Sun } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const PDFpage = ({
   path,
@@ -157,25 +158,26 @@ const PDFpage = ({
     }, 300);
   }, [onScrollChange]);
 
+  
   return (
     <div className='flex flex-col h-full'>
       {/* Toolbar */}
       <div
-        className={`flex items-center justify-between px-3 py-1 bg-[#111] border-b border-gray-800 shrink-0 ${onHeaderMouseDown ? 'cursor-grab active:cursor-grabbing' : ''} ${dragHandleClassName || ''}`}
+        className={`flex items-center justify-between px-3 py-1 bg-card border-b border-border shrink-0 ${onHeaderMouseDown ? 'cursor-grab active:cursor-grabbing' : ''} ${dragHandleClassName || ''}`}
         onMouseDown={onHeaderMouseDown}
       >
         <div className='flex items-center gap-2'>
           {leftControls}
-          <span className='text-xs text-gray-400 truncate max-w-md'>{path.split(/[\\/]/).pop()}</span>
+          <span className='text-xs text-muted-foreground truncate '>{path.split(/[\\/]/).pop()}</span>
         </div>
         <div className='flex items-center gap-2'>
-          {!loading && <span className='text-xs text-gray-500'>{numPages} pages</span>}
+          {!loading && <span className='text-xs text-muted-foreground'>{numPages} pages</span>}
           <Toggle
             pressed={darkMode}
             onPressedChange={setDarkMode}
             size='sm'
             aria-label='Toggle dark mode'
-            className='data-[state=on]:bg-indigo-600 data-[state=on]:text-white gap-1.5'
+            className='data-[state=on]:bg-primary data-[state=on]:text-primary-foreground gap-1.5'
           >
             {darkMode ? <Sun size={12} /> : <Moon size={12} />}
             {darkMode ? 'Light' : 'Dark'}
@@ -185,23 +187,32 @@ const PDFpage = ({
       </div>
 
       {/* Scroll container — React only owns the loading div here */}
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className='flex-1 overflow-y-auto py-6 px-4'
-        style={{
-          filter: darkMode ? 'invert(1) hue-rotate(180deg)' : 'none',
-          transition: 'filter 0.2s ease',
-        }}
-      >
-        {loading && (
-          <div className='flex items-center justify-center h-32 text-gray-500 text-sm'>
-            Loading...
-          </div>
-        )}
-        {/* Imperative canvas container — React never touches children inside here */}
-        <div ref={canvasRef} className='flex flex-col items-center' />
+<ScrollArea 
+  className="flex-1 h-full w-full"
+  // If you need to attach the scroll listener or a ref, shadcn exposes 
+  // data-radix-scroll-area-viewport. However, if your parent component 
+  // needs to target the viewport directly for handling imperative scroll events:
+  viewportRef={scrollRef} 
+  onScroll={handleScroll}
+>
+  <div
+    className="py-6 px-4 flex flex-col items-center"
+    style={{
+      // Keeping the inversion filter isolated ONLY to the actual content container
+      filter: darkMode ? 'invert(1) hue-rotate(180deg)' : 'none',
+      transition: 'filter 0.2s ease',
+    }}
+  >
+    {loading && (
+      <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
+        Loading...
       </div>
+    )}
+    
+    {/* Imperative canvas container — React never touches children inside here */}
+    <div ref={canvasRef} className="w-full flex flex-col items-center" />
+  </div>
+</ScrollArea>
     </div>
   );
 };

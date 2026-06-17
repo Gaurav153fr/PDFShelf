@@ -157,19 +157,19 @@ const Tab = ({
         <div
           className="flex-1 h-full overflow-hidden flex flex-col"
           style={{
-            background: 'rgba(11,11,15,0.97)',
+            background: 'var(--card)',
             backdropFilter: 'blur(20px)',
-            borderLeft:  side === 'right' ? '1px solid rgba(255,255,255,0.07)' : 'none',
-            borderRight: side === 'left'  ? '1px solid rgba(255,255,255,0.07)' : 'none',
+            borderLeft:  side === 'right' ? '1px solid var(--border)' : 'none',
+            borderRight: side === 'left'  ? '1px solid var(--border)' : 'none',
             boxShadow: side === 'right'   ? '-8px 0 32px rgba(0,0,0,0.5)' : '8px 0 32px rgba(0,0,0,0.5)',
           }}
         >
           {/* Header */}
           <div
             className="flex items-center justify-between px-4 py-3 shrink-0"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+            style={{ borderBottom: '1px solid var(--border)' }}
           >
-            <span className="text-xs font-semibold tracking-widest uppercase text-neutral-400">
+            <span className="text-xs font-semibold tracking-widest uppercase text-muted-foreground">
               Files
             </span>
 
@@ -178,7 +178,7 @@ const Tab = ({
               <button
                 onClick={toggleSide}
                 title={`Move to ${side === 'right' ? 'left' : 'right'}`}
-                className="w-6 h-6 flex items-center justify-center rounded text-neutral-500 hover:text-neutral-200 hover:bg-neutral-800 transition-colors cursor-pointer"
+                className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-white/10 transition-colors cursor-pointer"
               >
                 {side === 'right' ? (
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
@@ -196,10 +196,10 @@ const Tab = ({
                 onClick={togglePin}
                 title={isPinned ? 'Unpin' : 'Pin'}
                 className={`w-6 h-6 flex items-center justify-center rounded transition-colors cursor-pointer
-                  ${isPinned
-                    ? 'text-blue-400 bg-blue-500/15 hover:bg-blue-500/25'
-                    : 'text-neutral-500 hover:text-neutral-200 hover:bg-neutral-800'
-                  }`}
+                 ${isPinned
+  ? 'text-primary bg-primary/10 hover:bg-primary/20'
+  : 'text-muted-foreground hover:text-foreground hover:bg-muted-foreground/10'
+                 }`}
               >
                 <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
                   {isPinned ? (
@@ -214,7 +214,7 @@ const Tab = ({
               {(isOpen || isPinned) && (
                 <button
                   onClick={() => { if (!isPinned) setIsOpen(false); setIsPinned(false); }}
-                  className="w-6 h-6 flex items-center justify-center rounded text-neutral-500 hover:text-red-400 hover:bg-neutral-800 transition-colors cursor-pointer"
+                  className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:bg-muted-foreground/10 transition-colors cursor-pointer"
                   title="Close"
                 >
                   <svg width="10" height="10" viewBox="0 0 10 10" fill="none">

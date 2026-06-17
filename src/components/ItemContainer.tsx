@@ -177,7 +177,7 @@ const ItemContainer = ({
   }, [files, treeNodes, viewMode, rowCount, currentSelectedId, handleDragStart, handleDragEnd, loadData, handleSelect, handleDoubleClickFile, showTrash]);
 
   return (
-    <div className='h-full w-full flex flex-col overflow-hidden bg-[#0a0a0c] text-white'>
+    <div className='h-full w-full flex flex-col overflow-hidden bg-background text-text'>
       {/* Toolbar */}
       <div className="shrink-0 flex flex-col gap-3 px-4 pt-4 pb-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
         <div className="flex items-center gap-2">
@@ -185,7 +185,7 @@ const ItemContainer = ({
             placeholder="Search files..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="flex-1 bg-[#1a1a20] border-white/10 text-sm h-8"
+            className="flex-1   text-sm h-8"
           />
           <Link className={buttonVariants({ variant: 'outline', size: 'icon' }) + ' h-8 w-8'} to="/settings">
             <SettingsIcon className="w-4 h-4" />
@@ -194,10 +194,10 @@ const ItemContainer = ({
 
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <Select onValueChange={handleSorting} defaultValue={`${sortDir}-${sortBy}`}>
-            <SelectTrigger className="h-8 text-xs w-35 bg-[#1a1a20] border-white/10">
+            <SelectTrigger className="h-8 text-xs w-35 bg-background ">
               <SelectValue placeholder="Sort by" />
             </SelectTrigger>
-            <SelectContent className="bg-[#1a1a20] text-white border-white/10">
+            <SelectContent className="bg-background text-text ">
               <SelectGroup>
                 <SelectLabel>Sort Descending</SelectLabel>
                 <SelectItem value="desc-createdAt">Date Added (Newest)</SelectItem>
@@ -214,7 +214,7 @@ const ItemContainer = ({
             placeholder="Filter by tag..."
             value={tagFilter}
             onChange={e => setTagFilter(e.target.value)}
-            className="w-25 h-8 bg-[#1a1a20] border-white/10 text-xs"
+            className="w-25 h-8  text-xs"
           />
 
           <ButtonGroup orientation="horizontal" className="h-8">
